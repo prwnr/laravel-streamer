@@ -262,30 +262,34 @@ class ListenCommand extends Command
      */
     private function listen(array $events, callable $handler): void
     {
-        try {
-            $this->streamer->listen($events, $handler);
-        } catch (ListenerFailedException $e) {
-            // Always rethrow so Streamer can avoid acknowledging the message
-            throw $e;
-        } catch (Throwable $e) {
-            if (!$this->option('keep-alive')) {
-                throw $e;
-            }
+        while (true) {
+            try {
+                $this->streamer->listen($events, $handler);
 
-            $this->error($e->getMessage());
-            report($e);
-
-            if ($this->maxAttempts === 0) {
                 return;
-            }
+            } catch (ListenerFailedException $e) {
+                // Always rethrow so Streamer can avoid acknowledging the message
+                throw $e;
+            } catch (Throwable $e) {
+                if (!$this->option('keep-alive')) {
+                    throw $e;
+                }
 
-            $this->warn('Starting listener again due to unexpected error.');
-            if ($this->maxAttempts !== null) {
-                $this->warn("Attempts left: $this->maxAttempts");
-                $this->maxAttempts--;
-            }
+                $this->error($e->getMessage());
+                report($e);
 
-            $this->listen($events, $handler);
+                if ($this->maxAttempts === 0) {
+                    return;
+                }
+
+                $this->warn('Starting listener again due to unexpected error.');
+                if ($this->maxAttempts !== null) {
+                    $this->warn("Attempts left: $this->maxAttempts");
+                    $this->maxAttempts--;
+                }
+
+                unset($e);
+            }
         }
     }
 

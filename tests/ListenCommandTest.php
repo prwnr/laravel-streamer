@@ -353,6 +353,27 @@ class ListenCommandTest extends TestCase
         $this->artisan('streamer:listen', ['events' => 'foo.bar']);
     }
 
+    public function test_keep_alive_retries_without_growing_the_call_stack(): void
+    {
+        $this->withLocalListenersConfigured([LocalListener::class]);
+
+        $depths = [];
+        $this->mock(\Prwnr\Streamer\EventDispatcher\Streamer::class)
+            ->shouldReceive('listen')
+            ->times(8)
+            ->andReturnUsing(static function () use (&$depths): void {
+                $depths[] = count(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS));
+                if (count($depths) < 8) {
+                    throw new Exception('Connection lost');
+                }
+            });
+
+        $this->artisan('streamer:listen', ['events' => 'foo.bar', '--keep-alive' => true])
+            ->assertExitCode(0);
+
+        $this->assertCount(1, array_unique($depths));
+    }
+
     public function test_command_is_kept_alive_when_unexpected_non_listener_exception_occurs(): void
     {
         $this->withLocalListenersConfigured([LocalListener::class]);
