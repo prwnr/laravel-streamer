@@ -6,7 +6,6 @@ namespace Prwnr\Streamer\Commands;
 
 use Exception;
 use Illuminate\Console\Command;
-use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Prwnr\Streamer\Contracts\Archiver;
 use Prwnr\Streamer\Contracts\Errors\MessagesFailer;
@@ -187,7 +186,7 @@ class ListenCommand extends Command
                 'keep-alive',
                 null,
                 InputOption::VALUE_NONE,
-                'Retry after unexpected non-listener errors with a delay that doubles from 1 second up to 30 seconds.',
+                'Will keep listener alive when any unexpected non-listener related error will occur by simply restarting listening.',
             ],
             [
                 'max-attempts',
@@ -263,7 +262,6 @@ class ListenCommand extends Command
      */
     private function listen(array $events, callable $handler): void
     {
-        $delay = 1;
         while (true) {
             try {
                 $this->streamer->listen($events, $handler);
@@ -292,9 +290,6 @@ class ListenCommand extends Command
 
                 unset($e);
             }
-
-            Sleep::sleep($delay);
-            $delay = min(30, $delay * 2);
         }
     }
 

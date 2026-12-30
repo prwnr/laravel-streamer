@@ -132,7 +132,7 @@ This command however has few options that are extending its usage, those are:
 --consumer= : Name of your group consumer. If not provided a name will be created as groupname-timestamp
 --reclaim= : Milliseconds of pending messages idle time, that should be reclaimed for current consumer in this group. Can be only used with group listening
 --last_id= : ID from which listener should start reading messages (using 0-0 will process all old messages)
---keep-alive : Retry after unexpected non-listener errors. The delay starts at 1 second and doubles up to 30 seconds.
+--keep-alive : Will keep listener alive when any unexpected non-listener related error will occur by simply restarting listening
 --max-attempts= : Number of maximum attempts to restart a listener on an unexpected non-listener related error (requires --keep-alive to be used)
 --purge : Will remove message from the stream if it will be processed successfully by all local listeners in the current stack.
 --archive : Will remove message from the stream and store it in database if it will be processed successfully by all local listeners in the current stack.

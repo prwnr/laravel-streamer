@@ -6,7 +6,6 @@ namespace Tests;
 
 use Exception;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithRedis;
-use Illuminate\Support\Sleep;
 use Prwnr\Streamer\Contracts\Archiver;
 use Prwnr\Streamer\Errors\MessagesRepository;
 use Prwnr\Streamer\EventDispatcher\ReceivedMessage;
@@ -356,7 +355,6 @@ class ListenCommandTest extends TestCase
 
     public function test_keep_alive_retries_without_growing_the_call_stack(): void
     {
-        Sleep::fake();
         $this->withLocalListenersConfigured([LocalListener::class]);
 
         $depths = [];
@@ -374,12 +372,10 @@ class ListenCommandTest extends TestCase
             ->assertExitCode(0);
 
         $this->assertCount(1, array_unique($depths));
-        Sleep::assertSequence(array_map(Sleep::sleep(...), [1, 2, 4, 8, 16, 30, 30]));
     }
 
     public function test_command_is_kept_alive_when_unexpected_non_listener_exception_occurs(): void
     {
-        Sleep::fake();
         $this->withLocalListenersConfigured([LocalListener::class]);
 
         $mock = $this->mock(\Prwnr\Streamer\EventDispatcher\Streamer::class);
@@ -399,7 +395,6 @@ class ListenCommandTest extends TestCase
 
     public function test_command_is_kept_alive_when_unexpected_non_listener_exception_occurs_with_maximum_attempts_limit(
     ): void {
-        Sleep::fake();
         $this->withLocalListenersConfigured([LocalListener::class]);
 
         $mock = $this->mock(\Prwnr\Streamer\EventDispatcher\Streamer::class);
@@ -416,8 +411,6 @@ class ListenCommandTest extends TestCase
             ->expectsOutput('Attempts left: 1')
             ->expectsOutput('Error occurred')
             ->assertExitCode(0);
-
-        Sleep::assertSleptTimes(2);
     }
 
     public function test_command_called_with_purge_will_delete_messages_from_stream_on_success(): void
