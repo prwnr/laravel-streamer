@@ -6,6 +6,7 @@ namespace Prwnr\Streamer\Commands;
 
 use Exception;
 use Illuminate\Console\Command;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Prwnr\Streamer\Contracts\Archiver;
 use Prwnr\Streamer\Contracts\Errors\MessagesFailer;
@@ -186,7 +187,7 @@ class ListenCommand extends Command
                 'keep-alive',
                 null,
                 InputOption::VALUE_NONE,
-                'Will keep listener alive when any unexpected non-listener related error will occur by simply restarting listening.',
+                'Retry after unexpected non-listener errors with a delay that doubles from 1 second up to 30 seconds.',
             ],
             [
                 'max-attempts',
@@ -262,30 +263,38 @@ class ListenCommand extends Command
      */
     private function listen(array $events, callable $handler): void
     {
-        try {
-            $this->streamer->listen($events, $handler);
-        } catch (ListenerFailedException $e) {
-            // Always rethrow so Streamer can avoid acknowledging the message
-            throw $e;
-        } catch (Throwable $e) {
-            if (!$this->option('keep-alive')) {
-                throw $e;
-            }
+        $delay = 1;
+        while (true) {
+            try {
+                $this->streamer->listen($events, $handler);
 
-            $this->error($e->getMessage());
-            report($e);
-
-            if ($this->maxAttempts === 0) {
                 return;
+            } catch (ListenerFailedException $e) {
+                // Always rethrow so Streamer can avoid acknowledging the message
+                throw $e;
+            } catch (Throwable $e) {
+                if (!$this->option('keep-alive')) {
+                    throw $e;
+                }
+
+                $this->error($e->getMessage());
+                report($e);
+
+                if ($this->maxAttempts === 0) {
+                    return;
+                }
+
+                $this->warn('Starting listener again due to unexpected error.');
+                if ($this->maxAttempts !== null) {
+                    $this->warn("Attempts left: $this->maxAttempts");
+                    $this->maxAttempts--;
+                }
+
+                unset($e);
             }
 
-            $this->warn('Starting listener again due to unexpected error.');
-            if ($this->maxAttempts !== null) {
-                $this->warn("Attempts left: $this->maxAttempts");
-                $this->maxAttempts--;
-            }
-
-            $this->listen($events, $handler);
+            Sleep::sleep($delay);
+            $delay = min(30, $delay * 2);
         }
     }
 
